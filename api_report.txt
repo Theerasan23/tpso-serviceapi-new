@@ -1,0 +1,92 @@
+# API Endpoint Report
+Generated on: 2025-12-16
+
+This report lists all detected API endpoints based on Controller analysis.
+Format: `METHOD /controller/function` (Approximate, as CodeIgniter 4 uses Auto Routing).
+
+## Base System
+- GET/POST /Home/index
+- GET/POST /Csrf/index
+- GET/POST /System/ip_address
+
+## Core Content Management (Method: GET/POST/PUT/DELETE)
+- /MT_News/index (List News)
+- /MT_News/show/:id (Get News Detail)
+- /MT_News/create (Create News)
+- /MT_News/update/:id (Update News)
+- /MT_News/delete/:id (Delete News)
+- /MT_News/getListPublish (Public News List)
+- /MT_News/getViewPublish/:slug (Public News Detail)
+
+## User Management
+- /MT_User/index
+- /MT_User/login
+- /MT_User/logout
+- /MT_User/show/:id
+
+## Helper & Utilities
+- /Utils/index
+- /FG_Utils/index
+
+## Miscellaneous Controllers (Standard CRUD: index, show, create, update, delete)
+- /MT_Activity
+- /MT_ActivityCategory
+- /MT_ActivityImage
+- /MT_Analytics
+- /MT_Authen
+- /MT_Banner
+- /MT_BannerCategory
+- /MT_CheckNameTable
+- /MT_Department
+- /MT_Document
+- /MT_Economic
+- /MT_Faq
+- /MT_FileUpload (Note: Upload logic removed, might return errors)
+- /MT_FileUploadTag
+- /MT_Forum
+- /MT_Gallery
+- /MT_GalleryCategory
+- /MT_GalleryImage
+- /MT_GuestUser
+- /MT_Infographic
+- /MT_IntroPage
+- /MT_Job
+- /MT_Journal
+- /MT_KidKahNews
+- /MT_Link
+- /MT_Menu
+- /MT_MenuFront
+- /MT_Message
+- /MT_NewsCategory
+- /MT_NewsCategory2
+- /MT_NewsLetter
+- /MT_NewsLetter2
+- /MT_NewsLineCategory
+- /MT_NewsTag
+- /MT_Organization
+- /MT_Page
+- /MT_Permission
+- /MT_Person
+- /MT_Popup
+- /MT_Position
+- /MT_Procurement
+- /MT_ProcurementCategory
+- /MT_Question
+- /MT_RelatedOrganization
+- /MT_Role
+- /MT_Rss
+- /MT_Slide
+- /MT_Survey
+- /MT_Template
+- /MT_trade_data
+- /Rss
+- /Survey
+
+## Legacy / MOC Data
+- /MOC_Get/cpig_core
+- /MOC_Srv/indexes
+
+## Removed Endpoints (Confirmed Deleted)
+- /Uploads/* (Vulnerable)
+- /Test/* (Vulnerable)
+- /Curl/* (Vulnerable)

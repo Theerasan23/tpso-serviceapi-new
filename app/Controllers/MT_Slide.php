@@ -1,0 +1,245 @@
+<?php
+
+namespace App\Controllers;
+
+use CodeIgniter\RESTful\ResourceController;
+use App\Models\MT_Upload_Model;
+
+use App\Models\Utils_Model;
+use App\Models\MT_Slide_Model;
+
+class MT_Slide extends ResourceController
+{
+
+  public function __construct()
+  {
+    header('Content-Type: application/json; charset=utf-8');
+    // 
+    // 
+    // header('Access-Control-Allow-Methods: *');
+  }
+
+
+
+
+  protected $format = 'json';
+  protected $schema = 'dbo';
+  protected $table = 'MT_Slide';
+  protected $primaryKey = 'SlideCode';
+
+  // ฟังก์ชั่นสำหลับหน้าบ้าน  ให้แสดง สถานะที่เป็น  PublishStatus  = PUBLISH
+  public function getFront($key = null)
+  {
+    $m_model = new MT_Slide_Model;
+    $u_model = new Utils_Model;
+
+    $data = $m_model->getFront($key);
+    $label = $u_model->getLabel($this->table, $this->schema);
+    // $resultData = [];
+    // foreach ($data as $key => $value) {
+    //   if ($value['PublishStatus'] == "PUBLISH") {
+    //     $resultData[] = $value;
+    //   }
+    // }
+
+    $cnt = count($data);
+    $action = ['add' => true, 'edit' => true, 'delete' => true, 'view' => true];
+    $result['result'] = ['data' => $data, 'label' => $label, 'count' => $cnt, 'action' => $action];
+    //$output = ['result' => $result];
+    return $this->respond($result);
+  }
+
+  //GET
+  public function index()
+  {
+    $m_model = new MT_Slide_Model;
+    $data = $m_model->getList();
+    $cnt = count($data);
+    $u_model = new Utils_Model;
+
+    $label = $u_model->getLabel($this->table, $this->schema);
+    $action = ['add' => true, 'edit' => true, 'delete' => true, 'view' => true];
+    $result = ['data' => $data, 'label' => $label, 'count' => $cnt, 'action' => $action];
+    $output = ['result' => $result];
+    return $this->respond($output);
+  }
+
+  //GET
+  public function new()
+  {
+    $m_model = new MT_Slide_Model;
+    $data = $m_model->getNew();
+    $u_model = new Utils_Model;
+    $label = $u_model->getLabel($this->table, $this->schema);
+    $action = ['add' => true, 'edit' => true, 'delete' => true, 'view' => true];
+    $result = ['data' => $data, 'label' => $label, 'action' => $action];
+    $output = ['result' => $result];
+    return $this->respond($output);
+  }
+
+  //GET
+  public function show($code = null)
+  {
+    $m_model = new MT_Slide_Model;
+    $data = $m_model->getView($code);
+
+    $u_model = new Utils_Model;
+    $label = $u_model->getLabel($this->table, $this->schema);
+    $action = ['add' => true, 'edit' => true, 'delete' => true, 'view' => true];
+
+    $result = ['data' => $data, 'label' => $label, 'action' => $action];
+    $output = ['result' => $result];
+    return $this->respond($output);
+  }
+
+  //POST
+  public function create()
+  {
+    $value = json_decode(file_get_contents('php://input'), true);
+    $data = $value;
+
+    if (!$data) {
+      return $this->respond(['result' => 'error', 'message' => 'ข้อมูล JSON ไม่ถูกต้องหรือไม่พบข้อมูล']);
+    }
+
+    $files = ['ImgFile'];
+    foreach ($files as $file) { // วนลูปเพื่อตรวจสอบว่ามีการ upload file หรือไม่
+      if (isset($data[$file])) {
+        if ($data[$file] != null) {
+          $upload_result = (!empty($data[$file]) && strpos($data[$file], 'data:;base64,') === false) ? upload_file_function($data[$file]) : [];  // ถ้ามีการ upload file ให้ upload แล้วเก็บ path ลง database
+
+          if (!empty($upload_result)) {
+            if ($upload_result["status"] == "1") {
+              $data[$file] = $upload_result['data']['file_path'];
+            } else {
+              return $this->respond(['result' => 'error', 'message' => $upload_result['message']]);
+            }
+          }
+        }
+      }
+    }
+
+    $m_model = new MT_Slide_Model;
+    $u_model = new Utils_Model;
+
+    try {
+      $oid = isset($data['Oid']) ? $data['Oid'] : null;
+      $key = isset($data[$this->primaryKey]) ? $data[$this->primaryKey] : null;
+
+      unset($data['CreateTime']);
+      unset($data['EditTime']);
+      unset($data['EditSeq']);
+      $save_result = $m_model->getInsert($data);
+
+      //LOG INSERT
+      if ($save_result) {
+        $ucode = isset($data['EditUserCode']) ? $data['EditUserCode'] : null;
+        $logtype = 'INSERT';
+        $table = $this->table;
+        $keyCode = isset($key) ? $key : null;
+        $u_model->getLogUserUpdate($ucode, $logtype, $table, $keyCode);
+      }
+
+      //SaveOK
+      $result = ['result' => 'success'];
+      return $this->respond($result);
+
+    } catch (\Exception $e) {
+      $result = ['result' => 'error', 'message' => $e->getMessage()];
+      return $this->respond($result);
+    }
+  }
+
+  //PUT
+  public function update($key = null)
+  {
+    $value = json_decode(file_get_contents('php://input'), true);  //$this->request->getRawInput();
+
+    /**** Save ข้อมูลลง Table หลัก ****/
+    $data = $value;
+
+    $files = ['ImgFile'];
+    foreach ($files as $file) { // วนลูปเพื่อตรวจสอบว่ามีการ upload file หรือไม่
+      if (isset($data[$file])) {
+        if ($data[$file] != null) {
+          $upload_result = (!empty($data[$file]) && strpos($data[$file], 'data:;base64,') === false) ? upload_file_function($data[$file]) : [];  // ถ้ามีการ upload file ให้ upload แล้วเก็บ path ลง database
+
+          if ($upload_result["status"] == "1") {
+            $data[$file] = $upload_result['data']['file_path'];
+
+            // if ($upload_result['data']['file_extension'] == 'docx' || $upload_result['data']['file_extension'] == 'doc')
+            // {
+            //   $obj = new UploadDocx();
+            //   $obj->UploadFile($data['oid'],'MT_Slide',$file,$data[$file],null,$data['CaptionTh']);
+            // }
+            // elseif ($upload_result['data']['file_extension'] == 'xlsx' || $upload_result['data']['file_extension'] == 'xls')
+            // {
+            //   $obj = new UploadExcel();
+            //   $obj->UploadFile($data['oid'],'MT_Slide',$file,$data[$file],null,$data['CaptionTh']);
+            // }            
+            // elseif ($upload_result['data']['file_extension'] == 'pdf')
+            // {
+            //   $obj = new UploadPdf();
+            //   $obj->UploadFile($data['oid'],'MT_Slide',$file,$data[$file],null,$data['CaptionTh']);
+            // }           
+          }
+        }
+      }
+    }
+
+    $m_model = new MT_Slide_Model;
+    $u_model = new Utils_Model;
+    $oid = $data['Oid'];
+    // $key = $data['SlideCode'];
+
+
+    //Save Data
+    try {
+      unset($data['Oid']);
+      unset($data['CreateTime']);
+      unset($data['CreateUserCode']);
+      unset($data['SlideCode']);
+      $data['EditTime'] = $u_model->getDateTime();
+      $data['EditSeq'] = $data['EditSeq'] + 1;
+      $save_result = $m_model->getUpdate($key, $data);
+    } catch (\Exception $e) {
+      $result = ['result' => 'error', 'message' => $e->getMessage()];
+      return $this->respond($result);
+    }
+
+    //LOG UPDATE
+    if ($save_result) {
+      $ucode = isset($data['EditUserCode']) ? $data['EditUserCode'] : null;
+      $logtype = 'UPDATE';
+      $table = $this->table;
+      $keyCode = isset($key) ? $key : null;
+      $u_model->getLogUserUpdate($ucode, $logtype, $table, $keyCode);
+    }
+
+    //SaveOK
+    $result = ['result' => 'success'];
+    return $this->respond($result);
+  }
+
+  //DELETE
+  public function delete($key = null, $usercode = null)
+  {
+    $u_model = new Utils_Model;
+    $m_model = new MT_Slide_Model;
+    $colname = "CaptionTh";
+    $fieldname = $m_model->getName($key, $colname);
+    $delete_result = $m_model->getDelete($key);
+
+    if ($delete_result) {
+      //LOG DELETE
+      $ucode = isset($usercode) ? $usercode : null;
+      $logtype = 'DELETE';
+      $table = $this->table;
+      $keyCode = isset($key) ? $key : null;
+      $u_model->getLogUserUpdate($ucode, $logtype, $table, $keyCode, $fieldname);
+
+      $result = ['result' => 'success'];
+      return $this->respond($result);
+    }
+  }
+}

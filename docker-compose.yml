@@ -1,0 +1,19 @@
+services:
+  web:
+    build: .
+    container_name: serviceapi_tpso-web-1
+    ports:
+      - "4000:80"
+    volumes:
+      - ./public:/var/www/html/public:ro
+      - ./app:/var/www/html/app:ro
+      - ./system:/var/www/html/system:ro
+      - ./.env:/var/www/html/.env:ro
+      - ../uploads:/var/www/html/uploads
+    networks:
+      - tpso_shared_net
+    restart: always
+
+networks:
+  tpso_shared_net:
+    external: true

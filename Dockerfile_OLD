@@ -1,0 +1,83 @@
+# ใช้ PHP 8.1 กับ Apache
+FROM php:8.1-apache
+
+# อัปเดตและติดตั้งโมดูล Apache ที่ต้องการ
+RUN apt-get -y update && apt-get -y install \
+    libicu-dev \
+    unixodbc-dev \
+    gnupg \
+    gnupg1 \
+    gnupg2 \
+    libfreetype6-dev \
+    libjpeg62-turbo-dev \
+    libpng-dev \
+    libzip-dev \
+    && a2enmod rewrite \
+    && a2enmod headers
+
+# ตั้งค่าและติดตั้งส่วนขยาย PHP
+RUN docker-php-ext-configure intl \
+    && docker-php-ext-install intl
+
+# ติดตั้ง gd
+RUN docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && docker-php-ext-install gd
+
+# ติดตั้ง zip
+RUN docker-php-ext-install zip
+
+# ติดตั้ง sqlsrv และ pdo_sqlsrv
+RUN pecl install sqlsrv \
+    && pecl install pdo_sqlsrv \
+    && docker-php-ext-enable sqlsrv pdo_sqlsrv
+
+# ลบแพคเกจที่มีปัญหา
+RUN apt-get remove -y libodbc2 libodbcinst2 unixodbc-common
+
+# ติดตั้ง Microsoft ODBC Driver
+RUN curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor -o /etc/apt/trusted.gpg.d/microsoft.gpg \
+    && curl https://packages.microsoft.com/config/debian/11/prod.list > /etc/apt/sources.list.d/mssql-release.list \
+    && apt-get update \
+    && ACCEPT_EULA=Y apt-get install -y msodbcsql17
+
+# ติดตั้ง Composer
+RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+
+# คัดลอกไฟล์ CodeIgniter 4 ไปยัง directory ของ Apache
+COPY ./ /var/www/html
+
+# คัดลอกไฟล์ .htaccess ไปยัง directory ของ Apache
+COPY ./public/.htaccess /var/www/html/public/.htaccess
+
+# สร้างไดเรกทอรี writable และ cache หากยังไม่มี
+RUN mkdir -p /var/www/html/writable/cache
+
+# ตั้งค่า Permissions ให้กับไฟล์และไดเรกทอรีของ CodeIgniter 4
+RUN chown -R root:root /var/www/html && chmod -R 755 /var/www/html
+
+# ตั้งค่า Permissions ให้กับไดเรกทอรี writable
+RUN chown -R www-data:www-data /var/www/html/writable && chmod -R 775 /var/www/html/writable
+
+# ติดตั้ง Composer dependencies
+RUN composer install --working-dir=/var/www/html
+
+# ตั้งค่า ServerName ใน Apache
+RUN echo "ServerName localhost" >> /etc/apache2/apache2.conf
+
+# ตั้งค่า DocumentRoot และ Directory ใน Apache ให้ชี้ไปที่โฟลเดอร์ public
+RUN echo "<VirtualHost *:80>\n\
+    DocumentRoot /var/www/html/public\n\
+    <Directory /var/www/html/public>\n\
+        Options Indexes FollowSymLinks\n\
+        AllowOverride All\n\
+        Require all granted\n\
+        DirectoryIndex index.php\n\
+        Header set Referrer-Policy \"origin\"\n\
+    </Directory>\n\
+</VirtualHost>" > /etc/apache2/sites-available/000-default.conf
+
+# เปิดพอร์ต 80
+EXPOSE 80
+
+# ตั้งค่าให้ Apache ทำงานเป็น foreground process
+CMD ["apache2-foreground"]
