@@ -49,6 +49,31 @@ class MT_Document_Model extends Model
         return $result;
     }
 
+    /**
+     * คอลัมน์ที่เพิ่มทีหลัง (สำหรับ API share) ซึ่งยังไม่มี ColumnLabelTh ใน VW_SYS_TableColumn
+     * getSetArrayForSave() จึงกรองทิ้งเงียบ ๆ ทำให้บันทึกไม่ได้ — ใส่กลับเข้าไปเองที่นี่
+     */
+    private function addUnlabeledColumns(array $filtered, array $raw): array
+    {
+        if (array_key_exists('ApiStatus', $raw)) {
+            $status = strtoupper(trim((string) $raw['ApiStatus']));
+            if (in_array($status, ['ON', 'OFF'], true)) {
+                $filtered['ApiStatus'] = $status;
+            }
+        }
+
+        if (array_key_exists('DocumentAuthor', $raw)) {
+            $authors = $raw['DocumentAuthor'];
+            if (is_array($authors)) {
+                $authors = implode(',', $authors);
+            }
+            $authors = trim((string) $authors);
+            $filtered['DocumentAuthor'] = ($authors === '' || strtolower($authors) === 'null') ? null : $authors;
+        }
+
+        return $filtered;
+    }
+
     public function getInsert($data)
     {
       //getInsert
@@ -56,7 +81,9 @@ class MT_Document_Model extends Model
         if ($data[$this->primaryKey] == '(Auto)') {
             $data[$this->primaryKey] = $u_model->getGenCode($this->table);
         }
-        $data = $u_model->getSetArrayForSave($data,$this->table,$this->primaryKey);        
+        $raw  = $data;
+        $data = $u_model->getSetArrayForSave($data,$this->table,$this->primaryKey);
+        $data = $this->addUnlabeledColumns($data, $raw);
         $builder = $this->db->table($this->table);
         return $builder->insert($data);
 
@@ -67,10 +94,10 @@ class MT_Document_Model extends Model
     {
         $u_model = new Utils_Model();
         // กรองข้อมูลผ่าน Utils (ซึ่งตอนนี้เรารู้แล้วว่ามันอาจจะยอมให้ UserCode ผ่านมาได้)
-        $filteredData = $u_model->getSetArrayForSave($data, $this->table, $this->primaryKey);      
-        
+        $filteredData = $u_model->getSetArrayForSave($data, $this->table, $this->primaryKey);
+
         if (!empty($filteredData)) {
-            $data = $filteredData;
+            $data = $this->addUnlabeledColumns($filteredData, $data);
         }
 
         // ตรวจสอบขั้นสุดท้ายก่อนส่งไป SQL Server
